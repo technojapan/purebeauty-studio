@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PureBeauty Studio Mobile — スマホ専用メイク＆画像加工</title>
+  <link rel="stylesheet" href="mobile.css" />
+</head>
+<body>
+  <div class="m-shell">
+    <!-- 上部ヘッダー -->
+    <header class="m-topbar">
+      <div class="m-brand">
+        <span class="brand-dot"></span>
+        <h1>PureBeauty</h1>
+      </div>
+      <div class="m-top-actions">
+        <label class="m-btn m-btn-sub" for="m-file-input">開く</label>
+        <input type="file" id="m-file-input" accept="image/*" hidden />
+        <button id="m-btn-to-pc" class="m-btn m-btn-ghost" title="PC版レイアウトへ切り替え">💻 PC版</button>
+        <button id="m-btn-export" class="m-btn m-btn-primary" disabled>保存</button>
+      </div>
+    </header>
+
+    <!-- 中央プレビューステージ -->
+    <main class="m-stage" id="m-stage">
+      <!-- 未読み込み時 -->
+      <div class="m-empty" id="m-empty">
+        <div class="m-empty-card">
+          <div class="m-empty-icon">📷</div>
+          <h2>画像を選択して開始</h2>
+          <p>
+            すべてスマホのブラウザ内だけで処理されます。<br />
+            生成AIを使わないため <strong>SynthID は入りません</strong>。
+          </p>
+          <div class="m-empty-btns">
+            <label class="m-btn m-btn-primary m-btn-lg" for="m-file-input">1枚の画像を開く</label>
+            <label class="m-btn m-btn-sub m-btn-lg" for="m-collage-input">複数枚でコラージュ</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- キャンバス表示エリア -->
+      <div class="m-canvas-wrap hidden" id="m-canvas-wrap">
+        <div class="m-viewport" id="m-viewport">
+          <canvas id="m-preview-canvas"></canvas>
+          <canvas id="m-overlay-canvas"></canvas>
+        </div>
+
+        <!-- ステージ上のステータス＆クイック操作 -->
+        <div class="m-stage-hud">
+          <span id="m-face-status" class="m-pill m-pill-loading">準備中...</span>
+          <div class="m-hud-right">
+            <button id="m-btn-compare" class="m-hud-btn" title="長押しで元画像と比較">👁️ 比較</button>
+            <button id="m-btn-reset" class="m-hud-btn" title="すべてリセット">↺</button>
+            <button id="m-btn-sheet-toggle" class="m-hud-btn" title="操作パネルの開閉">▼</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 下部ボトムシート（親指操作エリア） -->
+    <section class="m-dock" id="m-dock">
+      <!-- サブタブ（横スクロール） -->
+      <div class="m-subtabs" id="m-subtabs"></div>
+
+      <!-- パネル本体（スクロール可能・折りたたみ可能） -->
+      <div class="m-sheet-body" id="m-sheet-body">
+        <!-- 1. プリセット -->
+        <div class="m-panel active" id="m-tab-presets">
+          <div class="m-sec-title">日韓アイドル・ワンタップメイク（顔・素肌のみ）</div>
+          <div class="m-hscroll-cards" id="m-makeup-presets"></div>
+          <div class="m-slider-row">
+            <div class="m-slider-head"><span>メイク全体強度</span><span class="m-val" id="m-makeup-str-val">100%</span></div>
+            <input type="range" id="m-makeup-str" min="0" max="100" value="100" />
+          </div>
+          <div class="m-sec-title" style="margin-top:10px;">カラーフィルター</div>
+          <div class="m-hscroll-chips" id="m-filter-presets"></div>
+          <div class="m-slider-row">
+            <div class="m-slider-head"><span>フィルター強度</span><span class="m-val" id="m-filter-str-val">100%</span></div>
+            <input type="range" id="m-filter-str" min="0" max="100" value="100" />
+          </div>
+        </div>
+
+        <!-- 2. 美肌 -->
+        <div class="m-panel" id="m-tab-beauty">
+          <div class="m-sec-title">美肌の適用範囲（服・背景は自動除外）</div>
+          <div class="m-chip-row" id="m-skin-scopes"></div>
+          <div class="m-controls-col" id="m-beauty-sliders"></div>
+        </div>
+
+        <!-- 3. メイク -->
+        <div class="m-panel" id="m-tab-makeup">
+          <div class="m-chip-row" id="m-makeup-subtabs">
+            <button class="m-chip active" data-msub="lip">リップ</button>
+            <button class="m-chip" data-msub="blush">チーク</button>
+            <button class="m-chip" data-msub="eyeshadow">シャドウ・涙袋</button>
+            <button class="m-chip" data-msub="eyeliner">ライン</button>
+            <button class="m-chip" data-msub="eyebrow">眉</button>
+            <button class="m-chip" data-msub="contacts">カラコン</button>
+            <button class="m-chip" data-msub="contour">立体感</button>
+          </div>
+          <div class="m-controls-col" id="m-makeup-subbody"></div>
+        </div>
+
+        <!-- 4. 輪郭 -->
+        <div class="m-panel" id="m-tab-reshape">
+          <label class="m-toggle-row">
+            <span>背景を固定（歪み防止）</span>
+            <input type="checkbox" id="m-lock-bg" checked />
+          </label>
+          <div class="m-controls-col" id="m-reshape-sliders"></div>
+        </div>
+
+        <!-- 5. ネイル -->
+        <div class="m-panel" id="m-tab-nail">
+          <div id="m-nail-status" class="m-pill m-pill-loading" style="margin-bottom:8px;">手・爪を自動検出します</div>
+          <label class="m-toggle-row">
+            <span>自動ネイルを有効にする</span>
+            <input type="checkbox" id="m-nail-auto" />
+          </label>
+          <div class="m-swatch-row" id="m-nail-swatches"></div>
+          <div class="m-controls-col" id="m-nail-sliders"></div>
+          <div class="m-chip-row" id="m-nail-shapes">
+            <button class="m-chip active" data-nshape="oval">オーバル</button>
+            <button class="m-chip" data-nshape="round">ラウンド</button>
+            <button class="m-chip" data-nshape="square">スクエア</button>
+          </div>
+          <label class="m-toggle-row" style="margin-top:8px;">
+            <span>指で微調整ブラシ（塗る/消す）</span>
+            <input type="checkbox" id="m-nail-brush-on" />
+          </label>
+          <div class="m-chip-row" id="m-nail-tools">
+            <button class="m-chip active" data-ntool="paint">🖌️ 塗り足す</button>
+            <button class="m-chip" data-ntool="erase">🧽 消す</button>
+            <button class="m-btn m-btn-ghost" id="m-nail-undo" disabled>戻す</button>
+            <button class="m-btn m-btn-ghost" id="m-nail-clear" disabled>消去</button>
+          </div>
+        </div>
+
+        <!-- 6. 色補正 -->
+        <div class="m-panel" id="m-tab-tone">
+          <div class="m-controls-col" id="m-tone-sliders"></div>
+        </div>
+
+        <!-- 7. フラッシュ -->
+        <div class="m-panel" id="m-tab-flash">
+          <div class="m-hscroll-cards" id="m-flash-presets"></div>
+          <div class="m-controls-col" id="m-flash-sliders"></div>
+          <div class="m-chip-row" id="m-flash-temps">
+            <button class="m-chip active" data-ftemp="cool">デジカメ青白</button>
+            <button class="m-chip" data-ftemp="neutral">クリア白</button>
+            <button class="m-chip" data-ftemp="warm">写ルンです暖色</button>
+          </div>
+        </div>
+
+        <!-- 8. シミ消し -->
+        <div class="m-panel" id="m-tab-retouch">
+          <label class="m-toggle-row">
+            <span>タップ修復を有効にする</span>
+            <input type="checkbox" id="m-blemish-on" />
+          </label>
+          <div class="m-slider-row">
+            <div class="m-slider-head"><span>ブラシサイズ</span><span class="m-val" id="m-blemish-sz-val">18px</span></div>
+            <input type="range" id="m-blemish-sz" min="6" max="60" value="18" />
+          </div>
+          <div class="m-row-btns">
+            <button id="m-blemish-undo" class="m-btn m-btn-sub" disabled>1つ戻す</button>
+            <button id="m-blemish-clear" class="m-btn m-btn-ghost" disabled>すべて消去</button>
+          </div>
+        </div>
+
+        <!-- 9. モザイク・背景ボカシ -->
+        <div class="m-panel" id="m-tab-mosaic">
+          <div class="m-sec-title">ペンでモザイク・油絵消し（レイヤー）</div>
+          <label class="m-toggle-row">
+            <span>レイヤー表示（ON/OFF）</span>
+            <input type="checkbox" id="m-mosaic-layer" checked />
+          </label>
+          <label class="m-toggle-row">
+            <span>指でなぞるペンを有効にする</span>
+            <input type="checkbox" id="m-mosaic-on" />
+          </label>
+          <div class="m-chip-row" id="m-mosaic-styles">
+            <button class="m-chip active" data-mstyle="mosaic">モザイク</button>
+            <button class="m-chip" data-mstyle="blur">ぼかし</button>
+            <button class="m-chip" data-mstyle="oil">🎨 油絵風</button>
+            <button class="m-chip" data-mtool="erase" id="m-mosaic-erase-btn">🧽 消しゴム</button>
+          </div>
+          <div class="m-slider-row">
+            <div class="m-slider-head"><span>モザイクサイズ / 強さ</span><span class="m-val" id="m-mosaic-sz-val">16</span></div>
+            <input type="range" id="m-mosaic-sz" min="4" max="48" value="16" />
+          </div>
+          <div class="m-row-btns">
+            <button id="m-mosaic-undo" class="m-btn m-btn-sub" disabled>戻す</button>
+            <button id="m-mosaic-clear" class="m-btn m-btn-ghost" disabled>消去</button>
+          </div>
+
+          <div class="m-divider"></div>
+          <div class="m-sec-title">背景ボカシ（人物自動抽出）</div>
+          <label class="m-toggle-row">
+            <span>背景ボカシを有効にする</span>
+            <input type="checkbox" id="m-bgblur-on" />
+          </label>
+          <div class="m-slider-row">
+            <div class="m-slider-head"><span>ボカシ具合</span><span class="m-val" id="m-bgblur-str-val">45</span></div>
+            <input type="range" id="m-bgblur-str" min="0" max="100" value="45" />
+          </div>
+          <label class="m-toggle-row">
+            <span>背景範囲を色付き表示＆指で調整</span>
+            <input type="checkbox" id="m-bgblur-brush" />
+          </label>
+          <div class="m-chip-row" id="m-bgblur-tools">
+            <button class="m-chip active" data-bgtool="add_bg">➕ 背景に追加</button>
+            <button class="m-chip" data-bgtool="remove_bg">➖ 人物に戻す</button>
+            <button id="m-bgblur-reset" class="m-btn m-btn-ghost">自動抽出に戻す</button>
+          </div>
+        </div>
+
+        <!-- 10. 切抜・回転 -->
+        <div class="m-panel" id="m-tab-transform">
+          <div class="m-slider-row">
+            <div class="m-slider-head"><span>回転角度</span><span class="m-val" id="m-rot-val">0°</span></div>
+            <input type="range" id="m-rot" min="-180" max="180" step="0.5" value="0" />
+          </div>
+          <div class="m-row-btns">
+            <button id="m-rot-l" class="m-btn m-btn-sub">↺ -90°</button>
+            <button id="m-rot-0" class="m-btn m-btn-ghost">0°</button>
+            <button id="m-rot-r" class="m-btn m-btn-sub">↻ +90°</button>
+          </div>
+          <div class="m-slider-row">
+            <div class="m-slider-head"><span>拡大・縮小</span><span class="m-val" id="m-scale-val">100%</span></div>
+            <input type="range" id="m-scale" min="50" max="200" value="100" />
+          </div>
+          <div class="m-chip-row" id="m-crop-ratios">
+            <button class="m-chip" data-cratio="off">切抜オフ</button>
+            <button class="m-chip" data-cratio="free">自由</button>
+            <button class="m-chip" data-cratio="1:1">1:1</button>
+            <button class="m-chip" data-cratio="4:3">4:3</button>
+            <button class="m-chip" data-cratio="3:4">3:4</button>
+            <button class="m-chip" data-cratio="16:9">16:9</button>
+            <button class="m-chip" data-cratio="9:16">9:16</button>
+          </div>
+          <div class="m-row-btns" style="margin-top:8px;">
+            <button id="m-tf-apply" class="m-btn m-btn-primary" disabled>回転・切抜を適用</button>
+            <button id="m-tf-revert" class="m-btn m-btn-ghost" disabled>元に戻す</button>
+          </div>
+        </div>
+
+        <!-- 11. コラージュ -->
+        <div class="m-panel" id="m-tab-collage">
+          <div class="m-row-btns">
+            <label class="m-btn m-btn-primary" for="m-collage-input">＋ 画像を追加（2〜9枚）</label>
+            <input type="file" id="m-collage-input" accept="image/*" multiple hidden />
+            <button id="m-collage-clear" class="m-btn m-btn-ghost" disabled>クリア</button>
+          </div>
+          <p class="m-hint" id="m-collage-count">読み込み済み: 0 / 9 枚</p>
+          <div class="m-collage-thumbs" id="m-collage-thumbs"></div>
+          <div class="m-collage-tpls" id="m-collage-tpls"></div>
+          <div class="m-chip-row" id="m-collage-aspects"></div>
+
+          <div id="m-collage-cell-box" class="hidden" style="margin-top:8px;">
+            <div class="m-sec-title" id="m-collage-cell-title">選択中（#1）を個別調整（枠内ドラッグで移動）</div>
+            <div class="m-slider-row">
+              <div class="m-slider-head"><span>拡大縮小</span><span class="m-val" id="m-cc-scale-val">100%</span></div>
+              <input type="range" id="m-cc-scale" min="50" max="250" value="100" />
+            </div>
+            <div class="m-slider-row">
+              <div class="m-slider-head"><span>回転</span><span class="m-val" id="m-cc-rot-val">0°</span></div>
+              <input type="range" id="m-cc-rot" min="-180" max="180" step="0.5" value="0" />
+            </div>
+            <div class="m-row-btns">
+              <button id="m-cc-reset" class="m-btn m-btn-ghost">この枠をリセット</button>
+            </div>
+          </div>
+
+          <div class="m-slider-row" style="margin-top:8px;">
+            <div class="m-slider-head"><span>枠線・余白</span><span class="m-val" id="m-collage-gap-val">6px</span></div>
+            <input type="range" id="m-collage-gap" min="0" max="32" value="6" />
+          </div>
+          <div class="m-row-btns" style="margin-top:8px;">
+            <button id="m-collage-apply" class="m-btn m-btn-primary" disabled>編集へ確定</button>
+            <button id="m-collage-save" class="m-btn m-btn-sub" disabled>このまま保存</button>
+          </div>
+        </div>
+
+        <!-- 12. AI判定 -->
+        <div class="m-panel" id="m-tab-aicheck">
+          <div class="m-scan-box" id="m-ai-orig">画像を読み込むと元画像のメタデータを診断します。</div>
+          <div class="m-scan-box" id="m-ai-out" style="margin-top:6px;">加工後画像をスキャン検証できます。</div>
+          <div class="m-row-btns" style="margin-top:8px;">
+            <button id="m-ai-scan-btn" class="m-btn m-btn-sub" disabled>加工後をスキャン</button>
+            <button id="m-ai-save-btn" class="m-btn m-btn-primary" disabled>判定用JPG保存</button>
+          </div>
+          <div class="m-site-list" id="m-ai-sites" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- 13. レシピパスワード -->
+        <div class="m-panel" id="m-tab-recipes">
+          <div class="m-sec-title">今の設定のレシピパスワード</div>
+          <div class="m-row-btns">
+            <input type="text" id="m-rcp-out" class="m-input" readonly />
+            <button id="m-rcp-copy" class="m-btn m-btn-primary" style="flex:0 0 auto;">コピー</button>
+          </div>
+          <div class="m-row-btns" style="margin-top:6px;">
+            <input type="text" id="m-rcp-name" class="m-input" placeholder="レシピ名" maxlength="32" />
+            <button id="m-rcp-save" class="m-btn m-btn-sub" style="flex:0 0 auto;">保存</button>
+          </div>
+          <div class="m-sec-title" style="margin-top:10px;">パスワードから読み込む</div>
+          <div class="m-row-btns">
+            <input type="text" id="m-rcp-in" class="m-input" placeholder="PB1-..." />
+            <button id="m-rcp-import" class="m-btn m-btn-primary" style="flex:0 0 auto;">適用</button>
+          </div>
+          <p class="m-hint" id="m-rcp-toast"></p>
+          <div class="m-site-list" id="m-rcp-list" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <!-- 一番下：4大カテゴリナビ -->
+      <nav class="m-bottom-nav" id="m-bottom-nav">
+        <button class="m-nav-btn active" data-cat="beauty_cat"><span>💄</span><small>ビューティー</small></button>
+        <button class="m-nav-btn" data-cat="color_cat"><span>🎨</span><small>カラー・光</small></button>
+        <button class="m-nav-btn" data-cat="edit_cat"><span>🛠️</span><small>編集</small></button>
+        <button class="m-nav-btn" data-cat="tools_cat"><span>🔧</span><small>ツール</small></button>
+      </nav>
+    </section>
+  </div>
+
+  <!-- 書き出しモーダル -->
+  <div class="m-modal-bg hidden" id="m-export-modal">
+    <div class="m-modal">
+      <h3>画像を保存</h3>
+      <label class="m-field">
+        <span>保存形式</span>
+        <select id="m-exp-format">
+          <option value="image/jpeg">JPEG (.jpg)</option>
+          <option value="image/png">PNG (.png)</option>
+          <option value="image/webp">WebP (.webp)</option>
+        </select>
+      </label>
+      <div class="m-row-btns">
+        <label class="m-field"><span>幅 (px)</span><input type="number" id="m-exp-w" min="32" max="8192" /></label>
+        <label class="m-field"><span>高さ (px)</span><input type="number" id="m-exp-h" min="32" max="8192" /></label>
+      </div>
+      <div class="m-row-btns" style="margin-top:8px;">
+        <button id="m-exp-cancel" class="m-btn m-btn-ghost">キャンセル</button>
+        <button id="m-exp-run" class="m-btn m-btn-primary">ダウンロード</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 共通エンジンをそのまま利用 -->
+  <script src="js/state.js"></script>
+  <script src="js/recipeCodec.js"></script>
+  <script src="js/collageEngine.js"></script>
+  <script src="js/imageEngine.js"></script>
+  <script src="js/faceDetector.js"></script>
+  <script src="js/makeupEngine.js"></script>
+  <script src="js/aiChecker.js"></script>
+  <script src="js/mobileApp.js"></script>
+</body>
+</html>

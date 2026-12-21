@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PureBeauty Studio — ローカル完結メイク＆美肌加工</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>PureBeauty Studio</h1>
+        <span class="badge-local" title="画像は外部に送信されず、生成AIも使用しないためSynthIDは埋め込まれません">
+          ローカル完結 / No AI・No SynthID
+        </span>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="btn btn-secondary" for="file-input">
+          画像を開く
+        </label>
+        <input type="file" id="file-input" accept="image/*" hidden />
+
+        <button id="btn-compare-hold" class="btn btn-ghost" disabled title="押している間だけ元の画像を表示">
+          元画像と比較（長押し）
+        </button>
+        <button id="btn-split-toggle" class="btn btn-ghost" disabled title="左右分割でビフォー・アフターを比較">
+          分割比較
+        </button>
+        <button id="btn-reset-all" class="btn btn-ghost" disabled>
+          すべてリセット
+        </button>
+        <button id="btn-switch-mobile" class="btn btn-ghost" title="スマホ専用レイアウトへ切り替え（現在の設定を引き継ぎます）">
+          📱 スマホ版
+        </button>
+        <button id="btn-export-open" class="btn btn-primary" disabled>
+          画像を保存
+        </button>
+      </div>
+    </header>
+
+    <!-- メインエリア -->
+    <main class="workspace">
+      <!-- 左サイド：4大カテゴリレール -->
+      <nav class="mode-rail" aria-label="編集カテゴリ">
+        <button class="rail-btn active" data-category="beauty_cat">
+          <span class="rail-icon">💄</span>
+          <span>ビューティー</span>
+        </button>
+        <button class="rail-btn" data-category="color_cat">
+          <span class="rail-icon">🎨</span>
+          <span>カラー・光</span>
+        </button>
+        <button class="rail-btn" data-category="edit_cat">
+          <span class="rail-icon">🛠️</span>
+          <span>修正・編集</span>
+        </button>
+        <button class="rail-btn" data-category="tools_cat">
+          <span class="rail-icon">🔧</span>
+          <span>ツール</span>
+        </button>
+      </nav>
+
+      <!-- 中央：キャンバスプレビュー -->
+      <section class="stage-area" id="drop-zone">
+        <!-- 未読み込み時のドロップガイド -->
+        <div class="empty-state" id="empty-state">
+          <div class="empty-card">
+            <div class="empty-icon">📷</div>
+            <h2>画像をドロップして開始</h2>
+            <p>
+              すべての処理はお使いのブラウザ内だけで実行されます。<br />
+              生成AIを使わない画像処理のため、<strong>SynthID や AI メタデータは一切入りません</strong>。
+            </p>
+            <label class="btn btn-primary btn-lg" for="file-input">
+              画像を選択する
+            </label>
+          </div>
+        </div>
+
+        <!-- 編集キャンバスコンテナ -->
+        <div class="canvas-wrapper hidden" id="canvas-wrapper">
+          <div class="canvas-viewport" id="canvas-viewport">
+            <canvas id="preview-canvas"></canvas>
+            <canvas id="overlay-canvas"></canvas>
+            <!-- 分割比較ライン -->
+            <div class="split-handle hidden" id="split-handle">
+              <div class="split-line"></div>
+              <div class="split-knob">⇆</div>
+            </div>
+          </div>
+
+          <!-- ステータスバー -->
+          <div class="stage-statusbar">
+            <div class="status-left">
+              <span id="face-status" class="status-pill status-loading">顔検出エンジン準備中...</span>
+              <span id="image-dims" class="status-text"></span>
+            </div>
+            <div class="status-right">
+              <button id="btn-zoom-out" class="icon-btn" title="縮小">−</button>
+              <span id="zoom-label" class="zoom-label">100%</span>
+              <button id="btn-zoom-in" class="icon-btn" title="拡大">＋</button>
+              <button id="btn-zoom-fit" class="icon-btn" title="画面に合わせる">Fit</button>
+              <label class="toggle-mini" title="検出された顔のランドマークを表示">
+                <input type="checkbox" id="toggle-landmarks" />
+                <span>ガイド</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右サイド：パラメータコントロールパネル -->
+      <aside class="inspector" id="inspector">
+        <!-- カテゴリ内サブタブバー -->
+        <div class="category-subtabs" id="category-subtabs" role="tablist">
+          <!-- JSで現在カテゴリのタブを生成 -->
+        </div>
+
+        <!-- タブ1: ワンタッププリセット -->
+        <div class="tab-panel active" id="tab-presets">
+          <div class="panel-header">
+            <h3>日韓アイドル・ワンタップメイク</h3>
+            <p>顔・素肌・メイクのみ一括適用します（※服・背景の色や輪郭は変更しません）。</p>
+          </div>
+          <div class="preset-grid" id="makeup-preset-grid">
+            <!-- JSで生成 -->
+          </div>
+          <div class="scope-box" style="margin-top: 12px;">
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>メイク全体強度</span>
+                <span class="slider-val" id="makeup-strength-val">100%</span>
+              </div>
+              <input type="range" id="makeup-strength" min="0" max="100" value="100" />
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="panel-header">
+            <h3>カラーフィルター</h3>
+          </div>
+          <div class="preset-grid compact" id="filter-preset-grid">
+            <!-- JSで生成 -->
+          </div>
+          <div class="scope-box" style="margin-top: 12px;">
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>フィルター強度</span>
+                <span class="slider-val" id="filter-strength-val">100%</span>
+              </div>
+              <input type="range" id="filter-strength" min="0" max="100" value="100" />
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ2: 美肌 -->
+        <div class="tab-panel" id="tab-beauty">
+          <div class="panel-header">
+            <h3>美肌・肌色補正 &amp; チーク</h3>
+            <p>肌色ピクセルだけを抽出し、背景や服を変えずに質感・色味を補正します。</p>
+          </div>
+          <div class="scope-box">
+            <div class="swatch-section-title">美肌の適用範囲</div>
+            <div class="chip-row" id="skin-scope-chips"></div>
+          </div>
+          <div class="control-group" data-controls="beauty"></div>
+          <div class="divider"></div>
+          <div class="panel-header">
+            <h3>クイックチーク</h3>
+            <p>血色感を足したいときにここからすぐ調整できます（メイクタブと連動）。</p>
+          </div>
+          <div id="beauty-quick-blush" class="subpanel-body"></div>
+        </div>
+
+        <!-- タブ3: メイク -->
+        <div class="tab-panel" id="tab-makeup">
+          <div class="panel-header">
+            <h3>フルメイク</h3>
+            <p>顔のパーツを自動認識して自然なメイクを重ねます。</p>
+          </div>
+
+          <div class="subtab-bar" id="makeup-subtabs">
+            <button class="subtab-btn active" data-subtab="lip">リップ</button>
+            <button class="subtab-btn" data-subtab="blush">チーク</button>
+            <button class="subtab-btn" data-subtab="eyeshadow">シャドウ</button>
+            <button class="subtab-btn" data-subtab="eyeliner">ライン</button>
+            <button class="subtab-btn" data-subtab="eyebrow">眉</button>
+            <button class="subtab-btn" data-subtab="contacts">カラコン</button>
+            <button class="subtab-btn" data-subtab="contour">立体感</button>
+          </div>
+
+          <div id="makeup-subpanel" class="subpanel-body">
+            <!-- JSで動的描画 -->
+          </div>
+        </div>
+
+        <!-- タブ3.5: ネイルカラーチェンジ -->
+        <div class="tab-panel" id="tab-nail">
+          <div class="panel-header">
+            <h3>ネイル カラーチェンジ（自動爪検出）</h3>
+            <p>画像から手と爪を自動検出し、カラーを選ぶだけで自然に色替えできます。</p>
+          </div>
+
+          <div class="retouch-box">
+            <div id="nail-detect-status" class="status-pill status-loading" style="align-self: flex-start;">
+              画像を読み込むと手・爪を自動検出します
+            </div>
+
+            <label class="toggle-row">
+              <span>自動ネイルを有効にする</span>
+              <input type="checkbox" id="toggle-nail-auto" />
+            </label>
+
+            <div>
+              <div class="swatch-section-title">トレンドネイルカラー（クリックで即適用）</div>
+              <div class="swatch-grid" id="nail-swatch-grid"></div>
+              <div class="custom-color-row">
+                <label for="nail-custom-color">カスタムカラー</label>
+                <input type="color" id="nail-custom-color" value="#f29cb8" />
+              </div>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>発色の濃さ</span>
+                <span class="slider-val" id="nail-intensity-val">80</span>
+              </div>
+              <input type="range" id="nail-intensity" min="0" max="100" value="80" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>透け感（シアー・ちゅるん感）</span>
+                <span class="slider-val" id="nail-sheer-val">32</span>
+              </div>
+              <input type="range" id="nail-sheer" min="0" max="100" value="32" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>ツヤ（トップコート光沢）</span>
+                <span class="slider-val" id="nail-gloss-val">60</span>
+              </div>
+              <input type="range" id="nail-gloss" min="0" max="100" value="60" />
+            </div>
+
+            <div>
+              <div class="swatch-section-title">爪の形（自動検出）</div>
+              <div class="chip-row" id="nail-shape-chips">
+                <button class="chip-btn active" data-nail-shape="oval">オーバル</button>
+                <button class="chip-btn" data-nail-shape="round">ラウンド</button>
+                <button class="chip-btn" data-nail-shape="square">スクエア</button>
+              </div>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>爪サイズ調整</span>
+                <span class="slider-val" id="nail-scale-val">100%</span>
+              </div>
+              <input type="range" id="nail-scale" min="60" max="160" value="100" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>爪の位置（根元 ← → 指先）</span>
+                <span class="slider-val" id="nail-offset-val">0</span>
+              </div>
+              <input type="range" id="nail-offset" min="-40" max="40" value="0" />
+            </div>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">手動微調整（塗り足し・はみ出し消し）</div>
+            <label class="toggle-row">
+              <span>微調整ブラシを有効にする</span>
+              <input type="checkbox" id="toggle-nail-mode" />
+            </label>
+
+            <div class="chip-row" id="nail-tool-chips">
+              <button class="chip-btn active" data-nail-tool="paint">🖌️ 塗り足す</button>
+              <button class="chip-btn" data-nail-tool="erase">🧽 はみ出しを消す</button>
+            </div>
+
+            <label class="toggle-row" title="はみ出した指の肌色を自動回避します">
+              <span>スマート肌色ガード</span>
+              <input type="checkbox" id="toggle-nail-skin-guard" />
+            </label>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>ブラシサイズ</span>
+                <span class="slider-val" id="nail-brush-size-val">14px</span>
+              </div>
+              <input type="range" id="nail-brush-size" min="4" max="42" value="14" />
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-nail-undo" class="btn btn-secondary" disabled>1つ戻す</button>
+              <button id="btn-nail-clear" class="btn btn-ghost" disabled>手動調整を消去</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ4: 輪郭・パーツ補正 -->
+        <div class="tab-panel" id="tab-reshape">
+          <div class="panel-header">
+            <h3>輪郭・パーツ補正</h3>
+            <p>背景を固定したまま、自分の好みに合わせて自然に輪郭を整えます。</p>
+          </div>
+          <div class="scope-box">
+            <label class="toggle-row" title="人物と背景を分離し、小顔補正時に背景が歪まないようにします">
+              <span>背景を固定（歪み防止）</span>
+              <input type="checkbox" id="toggle-lock-bg" checked />
+            </label>
+          </div>
+          <div class="control-group" data-controls="reshape"></div>
+        </div>
+
+        <!-- タブ5: 色補正 -->
+        <div class="tab-panel" id="tab-tone">
+          <div class="panel-header">
+            <h3>色補正・トーン調整</h3>
+            <p>露出・コントラスト・色温度・鮮やかさ・周辺減光を細かく調整します。</p>
+          </div>
+          <div class="control-group" data-controls="tone"></div>
+        </div>
+
+        <!-- タブ5.5: フラッシュライト加工 -->
+        <div class="tab-panel" id="tab-flash">
+          <div class="panel-header">
+            <h3>⚡ フラッシュライト加工（非AI）</h3>
+            <p>人物への強いストロボ光・背景の距離減衰・壁への落ち影・顔のツヤ反射を画像処理だけで再現します。</p>
+          </div>
+
+          <div class="preset-grid" id="flash-preset-grid" style="margin-bottom: 14px;">
+            <!-- JSで生成 -->
+          </div>
+
+          <div class="retouch-box">
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>フラッシュ強さ（全体の効き具合）</span>
+                <span class="slider-val" id="flash-intensity-val">0</span>
+              </div>
+              <input type="range" id="flash-intensity" min="0" max="100" value="0" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>背景の暗転（距離減衰）</span>
+                <span class="slider-val" id="flash-bgdarken-val">55</span>
+              </div>
+              <input type="range" id="flash-bgdarken" min="0" max="100" value="55" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>顔のストロボツヤ反射</span>
+                <span class="slider-val" id="flash-facespec-val">50</span>
+              </div>
+              <input type="range" id="flash-facespec" min="0" max="100" value="50" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>壁への落ち影（ドロップシャドウ）</span>
+                <span class="slider-val" id="flash-wallshadow-val">45</span>
+              </div>
+              <input type="range" id="flash-wallshadow" min="0" max="100" value="45" />
+            </div>
+
+            <div>
+              <div class="swatch-section-title">影の落ちる方向</div>
+              <div class="chip-row" id="flash-shadowdir-chips">
+                <button class="chip-btn active" data-shadow-dir="br">↘ 右下</button>
+                <button class="chip-btn" data-shadow-dir="bl">↙ 左下</button>
+                <button class="chip-btn" data-shadow-dir="center">⬇ 真後ろ</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="swatch-section-title">フラッシュ光の色味</div>
+              <div class="chip-row" id="flash-temp-chips">
+                <button class="chip-btn active" data-flash-temp="cool">デジカメ青白</button>
+                <button class="chip-btn" data-flash-temp="neutral">クリア白</button>
+                <button class="chip-btn" data-flash-temp="warm">写ルンです暖色</button>
+              </div>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>フィルム粒状感（グレイン）</span>
+                <span class="slider-val" id="flash-grain-val">18</span>
+              </div>
+              <input type="range" id="flash-grain" min="0" max="100" value="18" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>周辺減光（ビネット）</span>
+                <span class="slider-val" id="flash-vignette-val">28</span>
+              </div>
+              <input type="range" id="flash-vignette" min="0" max="100" value="28" />
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ6: シミ・ニキビ消し -->
+        <div class="tab-panel" id="tab-retouch">
+          <div class="panel-header">
+            <h3>シミ・ニキビ消しブラシ</h3>
+            <p>写真上の気になる箇所をクリック（またはタップ）すると、周囲の肌色で自然に馴染ませます。</p>
+          </div>
+
+          <div class="retouch-box">
+            <label class="toggle-row">
+              <span>修復ブラシを有効にする</span>
+              <input type="checkbox" id="toggle-blemish-mode" />
+            </label>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>ブラシサイズ</span>
+                <span class="slider-val" id="blemish-size-val">18px</span>
+              </div>
+              <input type="range" id="blemish-size" min="6" max="60" value="18" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>なじませ強さ</span>
+                <span class="slider-val" id="blemish-strength-val">85%</span>
+              </div>
+              <input type="range" id="blemish-strength" min="30" max="100" value="85" />
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-blemish-undo" class="btn btn-secondary" disabled>1つ戻す</button>
+              <button id="btn-blemish-clear" class="btn btn-ghost" disabled>すべて消去</button>
+            </div>
+            <p class="hint-text" id="blemish-count">修復ポイント: 0 箇所</p>
+          </div>
+        </div>
+
+        <!-- タブ6.5: モザイク・ボカシ・油絵消し & 背景ボカシ -->
+        <div class="tab-panel" id="tab-mosaic">
+          <div class="panel-header">
+            <h3>ボカシ・モザイク・油絵消し</h3>
+            <p>ペンでなぞった箇所を非破壊レイヤーで保持し、保存までいつでも ON/OFF や種類変更ができます。</p>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">① ペンでモザイク・油絵消し（レイヤー）</div>
+            <label class="toggle-row">
+              <span>モザイクレイヤーを表示（ON/OFF）</span>
+              <input type="checkbox" id="toggle-mosaic-layer" checked />
+            </label>
+
+            <label class="toggle-row">
+              <span>モザイクペンを有効にする</span>
+              <input type="checkbox" id="toggle-mosaic-mode" />
+            </label>
+
+            <div>
+              <div class="swatch-section-title">消し方スタイル</div>
+              <div class="chip-row" id="mosaic-style-chips">
+                <button class="chip-btn active" data-mosaic-style="mosaic">モザイク</button>
+                <button class="chip-btn" data-mosaic-style="blur">ぼかし</button>
+                <button class="chip-btn" data-mosaic-style="oil">🎨 油絵風</button>
+              </div>
+            </div>
+
+            <div class="chip-row" id="mosaic-tool-chips">
+              <button class="chip-btn active" data-mosaic-tool="paint">🖌️ なぞって隠す</button>
+              <button class="chip-btn" data-mosaic-tool="erase">🧽 消しゴム</button>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>モザイクサイズ / 強さ</span>
+                <span class="slider-val" id="mosaic-size-val">16</span>
+              </div>
+              <input type="range" id="mosaic-size" min="4" max="48" value="16" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>ペンの太さ</span>
+                <span class="slider-val" id="mosaic-brush-val">26px</span>
+              </div>
+              <input type="range" id="mosaic-brush" min="6" max="80" value="26" />
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-mosaic-undo" class="btn btn-secondary" disabled>1つ戻す</button>
+              <button id="btn-mosaic-clear" class="btn btn-ghost" disabled>レイヤー消去</button>
+            </div>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">② 背景ボカシ（人物抽出＆範囲調整）</div>
+            <label class="toggle-row">
+              <span>背景ボカシを有効にする</span>
+              <input type="checkbox" id="toggle-bgblur-enable" />
+            </label>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>ボカシ具合</span>
+                <span class="slider-val" id="bgblur-strength-val">45</span>
+              </div>
+              <input type="range" id="bgblur-strength" min="0" max="100" value="45" />
+            </div>
+
+            <label class="toggle-row" title="背景として抽出されている領域を半透明のピンク色で可視化します">
+              <span>背景範囲を色付きで表示</span>
+              <input type="checkbox" id="toggle-bgblur-showmask" />
+            </label>
+
+            <label class="toggle-row">
+              <span>背景範囲の調整ブラシを有効にする</span>
+              <input type="checkbox" id="toggle-bgblur-brush" />
+            </label>
+
+            <div class="chip-row" id="bgblur-tool-chips">
+              <button class="chip-btn active" data-bgblur-tool="add_bg">➕ 背景に追加（ぼかす）</button>
+              <button class="chip-btn" data-bgblur-tool="remove_bg">➖ 人物に戻す（くっきり）</button>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>調整ブラシの太さ</span>
+                <span class="slider-val" id="bgblur-brush-val">32px</span>
+              </div>
+              <input type="range" id="bgblur-brush" min="8" max="90" value="32" />
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-bgblur-undo" class="btn btn-secondary" disabled>1つ戻す</button>
+              <button id="btn-bgblur-reset" class="btn btn-ghost" disabled>自動抽出に戻す</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ7: 切り抜き・回転・拡大縮小・サイズ変更 -->
+        <div class="tab-panel" id="tab-transform">
+          <div class="panel-header">
+            <h3>切り抜き・回転・サイズ変更</h3>
+            <p>任意の角度回転・比率指定トリミング・画像の拡大縮小・出力ピクセルサイズを設定できます。</p>
+          </div>
+
+          <div class="retouch-box">
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>画像の回転（任意角度）</span>
+                <span class="slider-val" id="rotate-angle-val">0°</span>
+              </div>
+              <input type="range" id="rotate-angle" min="-180" max="180" step="0.5" value="0" />
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-rotate-left" class="btn btn-secondary">↺ -90°</button>
+              <button id="btn-rotate-reset" class="btn btn-ghost">0°に戻す</button>
+              <button id="btn-rotate-right" class="btn btn-secondary">↻ +90°</button>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>画像の拡大・縮小</span>
+                <span class="slider-val" id="image-scale-val">100%</span>
+              </div>
+              <input type="range" id="image-scale" min="50" max="200" step="1" value="100" />
+            </div>
+          </div>
+
+          <div class="retouch-box">
+            <label class="toggle-row">
+              <span>トリミング枠を表示する</span>
+              <input type="checkbox" id="toggle-crop-mode" />
+            </label>
+
+            <div>
+              <div class="swatch-section-title">トリミング比率</div>
+              <div class="chip-row" id="crop-ratio-chips">
+                <button class="chip-btn active" data-ratio="free">自由</button>
+                <button class="chip-btn" data-ratio="1:1">1:1（正方形）</button>
+                <button class="chip-btn" data-ratio="4:3">4:3（横）</button>
+                <button class="chip-btn" data-ratio="3:4">3:4（縦）</button>
+                <button class="chip-btn" data-ratio="16:9">16:9（横）</button>
+                <button class="chip-btn" data-ratio="9:16">9:16（縦）</button>
+                <button class="chip-btn" data-ratio="4:5">4:5（SNS縦）</button>
+              </div>
+            </div>
+
+            <p class="hint-text" id="crop-dims-hint">枠の内側をドラッグで移動、四隅をドラッグでサイズ変更できます。</p>
+
+            <div class="btn-row">
+              <button id="btn-transform-apply" class="btn btn-primary" disabled>回転・切抜を適用</button>
+              <button id="btn-transform-revert" class="btn btn-ghost" disabled>元画像に戻す</button>
+            </div>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">出力ピクセルサイズ変更</div>
+            <div class="size-input-grid">
+              <div class="size-field">
+                <label for="resize-width">幅 (px)</label>
+                <input type="number" id="resize-width" min="32" max="8192" placeholder="幅" />
+              </div>
+              <span class="size-x">×</span>
+              <div class="size-field">
+                <label for="resize-height">高さ (px)</label>
+                <input type="number" id="resize-height" min="32" max="8192" placeholder="高さ" />
+              </div>
+            </div>
+            <label class="toggle-row">
+              <span>縦横比を維持する</span>
+              <input type="checkbox" id="toggle-resize-lock" checked />
+            </label>
+            <div class="btn-row">
+              <button id="btn-resize-orig" class="btn btn-ghost">元サイズに戻す</button>
+              <button id="btn-open-export-from-tab" class="btn btn-secondary">形式を選んで保存</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ7.5: 複数画像コラージュ（2〜9枚×各3パターン） -->
+        <div class="tab-panel" id="tab-collage">
+          <div class="panel-header">
+            <h3>複数画像コラージュ（2〜9枚）</h3>
+            <p>2〜9枚の画像をまとめて読み込み、枚数に応じたテンプレートで綺麗に並べられます。</p>
+          </div>
+
+          <div class="retouch-box">
+            <div class="btn-row">
+              <label class="btn btn-primary" for="collage-file-input" style="flex:1.4;">
+                ＋ 画像を追加（複数選択可）
+              </label>
+              <input type="file" id="collage-file-input" accept="image/*" multiple hidden />
+              <button id="btn-collage-clear" class="btn btn-ghost" disabled>クリア</button>
+            </div>
+            <p class="hint-text" id="collage-count-text">読み込み済み: 0 / 9 枚（2〜9枚でレイアウト可能）</p>
+
+            <div class="collage-thumb-list" id="collage-thumb-list">
+              <!-- JSでサムネイル＋並替/削除を生成 -->
+            </div>
+          </div>
+
+          <div class="retouch-box hidden" id="collage-cell-editor">
+            <div class="swatch-section-title" id="collage-cell-title">選択中の画像（#1）を個別調整</div>
+            <p class="hint-text">プレビュー上の枠内をドラッグして移動できます。</p>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>拡大・縮小</span>
+                <span class="slider-val" id="collage-cell-scale-val">100%</span>
+              </div>
+              <input type="range" id="collage-cell-scale" min="50" max="250" value="100" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>回転</span>
+                <span class="slider-val" id="collage-cell-rotate-val">0°</span>
+              </div>
+              <input type="range" id="collage-cell-rotate" min="-180" max="180" step="0.5" value="0" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>左右移動（X）</span>
+                <span class="slider-val" id="collage-cell-ox-val">0</span>
+              </div>
+              <input type="range" id="collage-cell-ox" min="-100" max="100" value="0" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>上下移動（Y）</span>
+                <span class="slider-val" id="collage-cell-oy-val">0</span>
+              </div>
+              <input type="range" id="collage-cell-oy" min="-100" max="100" value="0" />
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-collage-cell-rotl" class="btn btn-secondary">↺ -90°</button>
+              <button id="btn-collage-cell-rotr" class="btn btn-secondary">↻ +90°</button>
+              <button id="btn-collage-cell-reset" class="btn btn-ghost">リセット</button>
+            </div>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">枚数別テンプレート（各3パターン）</div>
+            <div class="collage-tpl-grid" id="collage-tpl-grid">
+              <!-- JSで現在枚数に応じた3テンプレートを生成 -->
+            </div>
+
+            <div>
+              <div class="swatch-section-title">全体の縦横比率</div>
+              <div class="chip-row" id="collage-aspect-chips"></div>
+            </div>
+
+            <div>
+              <div class="swatch-section-title">画像の収め方</div>
+              <div class="chip-row" id="collage-fit-chips">
+                <button class="chip-btn active" data-collage-fit="cover">枠いっぱいに配置</button>
+                <button class="chip-btn" data-collage-fit="contain">全体を表示（余白あり）</button>
+              </div>
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>枠線・余白の太さ</span>
+                <span class="slider-val" id="collage-gap-val">6px</span>
+              </div>
+              <input type="range" id="collage-gap" min="0" max="32" value="6" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-top">
+                <span>角丸</span>
+                <span class="slider-val" id="collage-radius-val">0px</span>
+              </div>
+              <input type="range" id="collage-radius" min="0" max="36" value="0" />
+            </div>
+
+            <div>
+              <div class="swatch-section-title">枠・背景の色</div>
+              <div class="swatch-grid" id="collage-bg-swatches">
+                <button class="swatch-btn active" data-collage-bg="#000000" style="background:#000000;" title="ブラック"></button>
+                <button class="swatch-btn" data-collage-bg="#ffffff" style="background:#ffffff;" title="ホワイト"></button>
+                <button class="swatch-btn" data-collage-bg="#f5efe6" style="background:#f5efe6;" title="クリーム"></button>
+                <button class="swatch-btn" data-collage-bg="#fce7f3" style="background:#fce7f3;" title="ベビーピンク"></button>
+                <button class="swatch-btn" data-collage-bg="#1f2937" style="background:#1f2937;" title="ダークグレー"></button>
+              </div>
+              <div class="custom-color-row">
+                <label for="collage-bg-custom">カスタム枠色</label>
+                <input type="color" id="collage-bg-custom" value="#000000" />
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-collage-apply" class="btn btn-primary" disabled>編集キャンバスへ確定</button>
+              <button id="btn-collage-download" class="btn btn-secondary" disabled>このまま保存</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ8: AI判定チェック（ローカル診断 + 外部5サイト連携） -->
+        <div class="tab-panel" id="tab-aicheck">
+          <div class="panel-header">
+            <h3>AI 判定チェック</h3>
+            <p>ローカルでの AI メタデータ診断と、外部 AI 判定サイト 5 種への素早い連携ができます。</p>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">① ローカル AI メタデータ診断（API不要）</div>
+            <div id="ai-scan-orig-box" class="scan-card">
+              <div class="scan-title">元画像のスキャン結果</div>
+              <div class="scan-body" id="ai-scan-orig-result">画像を読み込むと自動で診断します。</div>
+            </div>
+
+            <div id="ai-scan-out-box" class="scan-card">
+              <div class="scan-title">加工後（書き出し予定）のスキャン結果</div>
+              <div class="scan-body" id="ai-scan-out-result">下のボタンで現在の加工画像を検証できます。</div>
+            </div>
+
+            <button id="btn-ai-scan-output" class="btn btn-secondary" disabled>
+              加工後画像を今すぐスキャン検証
+            </button>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">② 外部 AI 判定サイトでチェック（5サイト連携）</div>
+            <p class="hint-text">
+              「コピーして開く」を押すと加工後画像をクリップボードへコピーしつつサイトを開きます（貼り付け非対応サイトは「判定用JPG保存」からドロップしてください）。
+            </p>
+            <div class="btn-row">
+              <button id="btn-ai-copy-img" class="btn btn-primary" disabled>画像をコピー</button>
+              <button id="btn-ai-save-jpg" class="btn btn-secondary" disabled>判定用JPG保存</button>
+            </div>
+            <p class="hint-text" id="ai-action-toast"></p>
+
+            <div class="site-list" id="ai-site-list">
+              <!-- JSで5サイト生成 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- タブ9: マイレシピ保存 & パスワード共有 -->
+        <div class="tab-panel" id="tab-recipes">
+          <div class="panel-header">
+            <h3>マイレシピ保存 &amp; パスワード共有</h3>
+            <p>自分の黄金比を短いパスワード（<code>PB1-...</code>）にして共有・再現できます。</p>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">① 今の設定からレシピパスワードを発行</div>
+            <div class="recipe-checks">
+              <label class="toggle-mini"><input type="checkbox" id="rcp-inc-beauty" checked /><span>美肌</span></label>
+              <label class="toggle-mini"><input type="checkbox" id="rcp-inc-makeup" checked /><span>メイク</span></label>
+              <label class="toggle-mini"><input type="checkbox" id="rcp-inc-reshape" checked /><span>輪郭</span></label>
+              <label class="toggle-mini"><input type="checkbox" id="rcp-inc-tone" checked /><span>色補正</span></label>
+              <label class="toggle-mini"><input type="checkbox" id="rcp-inc-nail" /><span>ネイル</span></label>
+            </div>
+
+            <div class="recipe-code-box">
+              <input type="text" id="recipe-code-output" readonly placeholder="設定を調整すると自動発行されます" />
+              <span class="hint-text" id="recipe-code-len">0文字</span>
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-recipe-copy" class="btn btn-primary">パスワードをコピー</button>
+              <button id="btn-recipe-refresh" class="btn btn-secondary">最新に更新</button>
+            </div>
+
+            <div class="recipe-save-row">
+              <input type="text" id="recipe-name-input" placeholder="レシピ名（例：普段の自撮り用）" maxlength="32" />
+              <button id="btn-recipe-save" class="btn btn-secondary">保存</button>
+            </div>
+            <p class="hint-text" id="recipe-toast"></p>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">② パスワードからレシピを読み込む</div>
+            <p class="hint-text">モデルや友人から受け取った <code>PB1-...</code> を貼り付けて適用します。</p>
+            <input type="text" id="recipe-code-input" class="text-input" placeholder="PB1-..." />
+            <button id="btn-recipe-import" class="btn btn-primary">このレシピを適用する</button>
+          </div>
+
+          <div class="retouch-box">
+            <div class="swatch-section-title">③ 保存済みマイレシピ</div>
+            <div id="saved-recipe-list" class="site-list">
+              <!-- JSで生成 -->
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 書き出しモーダル -->
+  <div class="modal-backdrop hidden" id="export-modal">
+    <div class="modal-card">
+      <h3>画像を書き出し</h3>
+      <p class="modal-desc">
+        新しい画像データとして再エンコードするため、元の EXIF 情報や AI メタデータは含まれません。
+      </p>
+
+      <div class="form-row">
+        <label for="export-format">保存形式</label>
+        <select id="export-format">
+          <option value="image/jpeg">JPEG (.jpg) — SNS投稿におすすめ・軽量</option>
+          <option value="image/png">PNG (.png) — 無劣化・高画質</option>
+          <option value="image/webp">WebP (.webp) — 高圧縮・高画質</option>
+        </select>
+      </div>
+
+      <div class="form-row" id="export-quality-row">
+        <div class="slider-top">
+          <label for="export-quality">画質</label>
+          <span class="slider-val" id="export-quality-val">95%</span>
+        </div>
+        <input type="range" id="export-quality" min="60" max="100" value="95" />
+      </div>
+
+      <div class="form-row">
+        <label>出力サイズ（ピクセル指定）</label>
+        <div class="size-input-grid">
+          <div class="size-field">
+            <label for="export-width">幅 (px)</label>
+            <input type="number" id="export-width" min="32" max="8192" />
+          </div>
+          <span class="size-x">×</span>
+          <div class="size-field">
+            <label for="export-height">高さ (px)</label>
+            <input type="number" id="export-height" min="32" max="8192" />
+          </div>
+        </div>
+        <label class="toggle-mini" style="margin-top: 6px;">
+          <input type="checkbox" id="export-aspect-lock" checked />
+          <span>縦横比を維持する</span>
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label for="export-scale">クイックサイズプリセット</label>
+        <select id="export-scale">
+          <option value="custom">現在の入力値を使用</option>
+          <option value="1">オリジナルサイズ（100%）</option>
+          <option value="2048">長辺 2048px に合わせる</option>
+          <option value="1440">長辺 1440px に合わせる（SNS向け）</option>
+          <option value="1080">長辺 1080px に合わせる</option>
+        </select>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-export-cancel" class="btn btn-ghost">キャンセル</button>
+        <button id="btn-export-run" class="btn btn-primary">ダウンロード</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/recipeCodec.js"></script>
+  <script src="js/collageEngine.js"></script>
+  <script src="js/imageEngine.js"></script>
+  <script src="js/faceDetector.js"></script>
+  <script src="js/makeupEngine.js"></script>
+  <script src="js/aiChecker.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
